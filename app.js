@@ -266,13 +266,12 @@
     const paper = $('#paper');
     if (!wrap || !paper) return;
     if (window.matchMedia('(max-width: 760px)').matches && document.body.dataset.mview !== 'preview') {
-      paper.style.transform = ''; paper.style.marginBottom = ''; return;
+      paper.style.zoom = ''; return;
     }
-    const avail = wrap.clientWidth - 28;
-    const pw = paper.offsetWidth || 794;
-    const s = Math.min(1, Math.max(0.28, avail / pw));
-    paper.style.transform = 'scale(' + s + ')';
-    paper.style.marginBottom = '-' + Math.round(paper.offsetHeight * (1 - s)) + 'px';
+    const avail = wrap.clientWidth - 24;
+    const pw = 794;
+    const s = Math.min(1, Math.max(0.26, avail / pw));
+    paper.style.zoom = s;
   }
 
   /* ---------- editor ---------- */
