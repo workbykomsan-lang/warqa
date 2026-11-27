@@ -26,6 +26,10 @@
       <span class="brand-text">ورقة</span>
     </a>
     <div class="appbar-actions">
+      <a class="btn ghost sm" href="account.html" id="accountLink">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.9-3.6 3.6-5.5 7-5.5s6.1 1.9 7 5.5"/></svg>
+        <span id="accountLabel">حسابي</span>
+      </a>
       <a class="btn ghost sm" href="notes.html">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h9l4 4v12H5z"/><path d="M13 4v5h5"/><path d="M8 13h7M8 16.5h5"/></svg>
         <span>المذكرات</span>
@@ -123,6 +127,42 @@
         <div class="panel-head">
           <h2>الأسئلة <span class="count" id="qCount">0</span></h2>
         </div>
+
+        <section class="ai-panel no-print" id="aiPanel">
+          <div class="ai-head">
+            <span class="ai-badge">AI</span>
+            <h3>ولّد أسئلة من درس</h3>
+          </div>
+          <p class="hint" style="margin:0 0 10px">صوّر صفحات الدرس بالكاميرا (صورة أو أكتر) أو الصق النص، واختار العدد والنوع والمستوى — الأسئلة تتضاف بإجاباتها، ومعاها ملخص جاهز يتحول لمذكرة.</p>
+          <textarea id="aiText" rows="4" placeholder="الصق نص الدرس هنا… أو صوّر صفحات الكتاب تحت"></textarea>
+          <div class="ai-row">
+            <label class="btn ghost sm filebtn">📷 صوّر الصفحات<input type="file" accept="image/*" capture="environment" id="aiCamera" hidden multiple></label>
+            <label class="btn ghost sm filebtn">🖼 ارفع صور<input type="file" accept="image/*" id="aiImage" hidden multiple></label>
+            <label class="ai-field">العدد<input type="number" id="aiCount" value="5" min="1" max="20"></label>
+            <label class="ai-field">النوع
+              <select id="aiType">
+                <option value="mcq">اختيار من متعدد</option>
+                <option value="mixed">متنوع</option>
+                <option value="tf">صح وغلط</option>
+                <option value="fill">أكمل</option>
+              </select>
+            </label>
+            <label class="ai-field">الصعوبة
+              <select id="aiLevel">
+                <option value="easy">سهل</option>
+                <option value="medium" selected>متوسط</option>
+                <option value="hard">صعب</option>
+              </select>
+            </label>
+            <button class="btn primary sm" id="aiGo">ولّد الأسئلة</button>
+          </div>
+          <div class="ai-thumbs" id="aiThumbs" hidden></div>
+          <div class="ai-status" id="aiStatus"></div>
+          <div class="ai-sum" id="aiSummary" hidden>
+            <div class="ai-sum-head"><strong>ملخص الدرس</strong><button class="btn soft sm" id="aiToNotes">افتحه كمذكرة جاهزة</button></div>
+            <div class="ai-sum-text" id="aiSummaryText"></div>
+          </div>
+        </section>
 
         <div class="addbar">
           <button class="btn soft" data-add="mcq">+ اختيار من متعدد</button>
@@ -248,6 +288,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script src="api.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
