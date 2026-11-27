@@ -268,7 +268,7 @@
     if (window.matchMedia('(max-width: 760px)').matches && document.body.dataset.mview !== 'preview') {
       paper.style.zoom = ''; return;
     }
-    const avail = wrap.clientWidth - 24;
+    const avail = (wrap.clientWidth || (window.innerWidth - 40)) - 24;
     const pw = 794;
     const s = Math.min(1, Math.max(0.26, avail / pw));
     paper.style.zoom = s;
@@ -509,7 +509,8 @@
         $$('[data-mview]').forEach((b) => b.classList.toggle('on', b.dataset.mview === el.dataset.mview));
         $$('.seg').forEach((b) => b.classList.toggle('on', b.dataset.mview === el.dataset.mview));
         $$('.bb').forEach((b) => b.classList.toggle('on', b.dataset.mview === el.dataset.mview));
-        fitPaper();
+        requestAnimationFrame(fitPaper);
+        setTimeout(fitPaper, 90);
         return;
       }
 
