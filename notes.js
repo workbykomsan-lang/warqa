@@ -119,7 +119,8 @@
     const wrap = $('#paperWrap'), paper = $('#paper');
     if (!wrap || !paper) return;
     if (window.matchMedia('(max-width:760px)').matches && document.body.dataset.mview !== 'preview') { paper.style.zoom = ''; return; }
-    paper.style.zoom = Math.min(1, Math.max(0.26, (wrap.clientWidth - 24) / 794));
+    const avail = (wrap.clientWidth || (window.innerWidth - 40)) - 24;
+    paper.style.zoom = Math.min(1, Math.max(0.26, avail / 794));
   }
 
   async function doPrint() {
@@ -148,7 +149,7 @@
       if (el.dataset.mview) {
         document.body.dataset.mview = el.dataset.mview;
         $$('[data-mview]').forEach((b) => b.classList.toggle('on', b.dataset.mview === el.dataset.mview));
-        fit(); return;
+        requestAnimationFrame(fit); setTimeout(fit, 90); return;
       }
       if (el.dataset.add) {
         S.blocks.push({ id: uid(), type: el.dataset.add, text: '' });
