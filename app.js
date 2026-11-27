@@ -288,6 +288,7 @@
       '<button data-qact="down" title="تحريك لأسفل">▼</button>' +
       '<button data-qact="dup">نسخ</button>' +
       '<button data-qact="save">لل بنك</button>' +
+      (q._ai ? '<button data-qact="aireplace" title="بدّل السؤال ده بسؤال تاني من نفس المحتوى">↺ بدّل</button>' : '') +
       '<button data-qact="del" class="del">حذف</button>' +
       '</div>';
 
@@ -444,6 +445,208 @@
     save(); renderPaper();
   }
 
+
+  /* ---------- AI generation ---------- */
+  var aiImages = [];
+  var lastCtx = null;
+  var lastSummary = '';
+
+  function normalizeAI(q) {
+    var t = (q && (q.type || 'mcq')) || 'mcq';
+    if (['mcq', 'tf', 'fill', 'essay'].indexOf(t) < 0) t = 'mcq';
+    var out = { id: uid(), type: t, text: (q.text || q.question || '').toString(), marks: Number(q.marks) || 1, image: null };
+    if (t === 'mcq') {
+      var opts = (q.options || []).map(function (o) {
+        return { id: uid(), text: (typeof o === 'string' ? o : (o && o.text) || '').toString() };
+      });
+      while (opts.length < 2) opts.push({ id: uid(), text: '' });
+      var c = 0;
+      if (typeof q.correct === 'number') c = q.correct;
+      else if (typeof q.correct === 'string') {
+        var l = LETTERS.indexOf(q.correct.trim());
+        if (l >= 0) c = l;
+      }
+      if (typeof q.answer === 'string' && q.answer) {
+        var idx = opts.findIndex(function (o) { return o.text.trim() === q.answer.trim(); });
+        if (idx >= 0) c = idx;
+      }
+      out.options = opts;
+      out.correct = Math.max(0, Math.min(c, opts.length - 1));
+    } else if (t === 'tf') {
+      var a = q.answer;
+      out.answer = (a === true || /^(true|صح|صحيح)$/i.test(String(a || ''))) ? 'true' : 'false';
+    } else {
+      out.answer = (q.answer || '').toString();
+    }
+    return out;
+  }
+
+  function aiStatus(msg, kind) {
+    var el = $('#aiStatus');
+    if (!el) return;
+    el.className = 'ai-status' + (kind ? ' ' + kind : '');
+    el.innerHTML = msg;
+  }
+
+  function renderAiThumbs() {
+    var box = $('#aiThumbs');
+    if (!box) return;
+    box.hidden = !aiImages.length;
+    box.innerHTML = aiImages.map(function (d, i) {
+      return '<span class="ai-thumb"><img src="' + d + '" alt="صفحة ' + (i + 1) + '"><button type="button" data-airm="' + i + '" title="حذف الصورة">✕</button></span>';
+    }).join('');
+  }
+
+  async function addAiFiles(input) {
+    var files = Array.from((input && input.files) || []);
+    if (!files.length) return;
+    for (var i = 0; i < files.length; i++) {
+      if (aiImages.length >= 6) { toast('أقصى عدد ٦ صور — امسح صورة لو عايز تضيف تاني'); break; }
+      try {
+        aiImages.push(await fileToDataURL(files[i], 1100, 0.82));
+      } catch (e) { toast('في صورة مش مدعومة — جرب JPG أو PNG'); }
+    }
+    input.value = '';
+    renderAiThumbs();
+  }
+
+  function summaryToBlocks(text) {
+    var blocks = [];
+    String(text || '').split(/\r?\n/).forEach(function (ln) {
+      var s = ln.trim();
+      if (!s) return;
+      var h = s.match(/^#{1,3}\s+(.*)/) || s.match(/^\*\*(.+)\*\*$/);
+      if (h) { blocks.push({ id: uid(), type: 'h2', text: h[1].trim() }); return; }
+      s = s.replace(/^[-*]\s+/, '• ');
+      if (/^(ملاحظة|ملحوظة|تنبيه)/.test(s)) { blocks.push({ id: uid(), type: 'note', text: s }); return; }
+      if (/^(قانون|القانون|القاعدة)/.test(s)) { blocks.push({ id: uid(), type: 'law', text: s }); return; }
+      blocks.push({ id: uid(), type: 'p', text: s });
+    });
+    if (!blocks.length) blocks.push({ id: uid(), type: 'p', text: String(text || '') });
+    return blocks;
+  }
+
+  function bindAI() {
+    var imgInput = $('#aiImage');
+    var camInput = $('#aiCamera');
+    if (imgInput) imgInput.addEventListener('change', function () { addAiFiles(imgInput); });
+    if (camInput) camInput.addEventListener('change', function () { addAiFiles(camInput); });
+    var thumbs = $('#aiThumbs');
+    if (thumbs) thumbs.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-airm]');
+      if (!b) return;
+      aiImages.splice(+b.dataset.airm, 1);
+      renderAiThumbs();
+    });
+    var toNotes = $('#aiToNotes');
+    if (toNotes) toNotes.addEventListener('click', function () {
+      if (!lastSummary) return;
+      var ex = null;
+      try { ex = JSON.parse(localStorage.getItem('warqa.notes.v1') || 'null'); } catch (e) { }
+      var hasContent = ex && Array.isArray(ex.blocks) && ex.blocks.some(function (b) { return (b.text || '').trim(); });
+      if (hasContent && !confirm('فيه مذكرة محفوظة عندك — الملخص هياخد مكانها. كمل؟')) return;
+      var doc = {
+        title: S.exam.title || 'ملخص الدرس',
+        subject: S.exam.subject || S.profile.subject || '',
+        grade: S.exam.grade || '', term: S.exam.term || '', cover: 'teal',
+        blocks: summaryToBlocks(lastSummary)
+      };
+      try {
+        localStorage.setItem('warqa.notes.v1', JSON.stringify(doc));
+        location.href = 'notes.html';
+      } catch (e) { toast('مساحة التخزين اتملت'); }
+    });
+    var go = $('#aiGo');
+    if (!go) return;
+    go.addEventListener('click', async function () {
+      var text = ($('#aiText') || {}).value || '';
+      text = text.trim();
+      if (!text && !aiImages.length) { aiStatus('اكتب نص الدرس أو صوّر صفحة من الكتاب الأول.', 'err'); return; }
+      if (!window.WarqaAPI || !window.WarqaAPI.ready) {
+        aiStatus('خدمة توليد الأسئلة لسه بتتنزل. باقي الموقع شغال عادي — جرّب التوليد تاني بعد شوية.', 'err');
+        return;
+      }
+      if (!window.WarqaAPI.token()) {
+        aiStatus('سجّل دخول من <a href="account.html">حسابي</a> الأول عشان تستخدم التوليد بالذكاء.', 'err');
+        return;
+      }
+      go.disabled = true;
+      aiStatus('<span class="spin"></span>بنجهز الأسئلة من المحتوى… (ممكن تاخد من 10 لـ 30 ثانية)');
+      try {
+        var level = ($('#aiLevel') || {}).value || 'medium';
+        var res = await window.WarqaAPI.ai({
+          text: text,
+          image: aiImages[0] || null,
+          images: aiImages.slice(),
+          count: Number(($('#aiCount') || {}).value) || 5,
+          type: ($('#aiType') || {}).value || 'mcq',
+          level: level
+        });
+        var items = res.questions || res.items || res.result || [];
+        if (!items.length) throw new Error('empty');
+        lastCtx = { text: text, images: aiImages.slice(), level: level };
+        items.map(normalizeAI).forEach(function (q) { q._ai = true; S.exam.questions.push(q); });
+        save(true); renderQuestions(); renderPaper();
+        lastSummary = (res.summary && String(res.summary).trim()) || '';
+        var sumBox = $('#aiSummary');
+        if (sumBox) {
+          sumBox.hidden = !lastSummary;
+          if (lastSummary) $('#aiSummaryText').textContent = lastSummary;
+        }
+        aiStatus('تمت إضافة ' + items.length + ' أسئلة للامتحان بإجاباتهم ✓' + (lastSummary ? ' — والملخص جاهز تحت.' : ''), 'ok');
+        toast('اتضافت ' + items.length + ' أسئلة بالذكاء');
+        aiImages = [];
+        renderAiThumbs();
+        if ($('#aiText')) $('#aiText').value = '';
+      } catch (e) {
+        var m = (e && e.message) || '';
+        if (m === 'offline') aiStatus('خدمة توليد الأسئلة لسه بتتنزل — جرّب تاني بعد شوية.', 'err');
+        else if (e && e.status === 401) aiStatus('سجّل دخول من <a href="account.html">حسابي</a> الأول.', 'err');
+        else if (e && e.status === 402) aiStatus('رصيد التوليد خلص في باقتك. اشترك من صفحة <a href="account.html">الباقات</a>.', 'err');
+        else aiStatus('حصلت مشكلة في التوليد: ' + esc(m || 'حاول تاني'), 'err');
+      }
+      go.disabled = false;
+    });
+  }
+
+  async function aiReplace(q, idx) {
+    if (!lastCtx) { toast('ولّد أسئلة من الدرس الأول وبعدين بدّل اللي يعجبك'); return; }
+    if (!window.WarqaAPI || !window.WarqaAPI.ready) { aiStatus('خدمة التوليد لسه بتتنزل — جرب تاني بعد شوية.', 'err'); return; }
+    if (!window.WarqaAPI.token()) { aiStatus('سجل دخول من <a href="account.html">حسابي</a> الأول.', 'err'); return; }
+    aiStatus('<span class="spin"></span>بنجهز سؤال بديل…');
+    try {
+      var res = await window.WarqaAPI.ai({
+        text: lastCtx.text,
+        image: lastCtx.images[0] || null,
+        images: lastCtx.images.slice(),
+        count: 1,
+        type: q.type,
+        level: lastCtx.level
+      });
+      var items = res.questions || res.items || res.result || [];
+      if (!items.length) throw new Error('empty');
+      var nq = normalizeAI(items[0]);
+      nq._ai = true;
+      nq.marks = q.marks;
+      S.exam.questions.splice(idx, 1, nq);
+      save(true); renderQuestions(); renderPaper();
+      aiStatus('اتبدل السؤال ✓', 'ok');
+    } catch (e) {
+      aiStatus('مقدرناش نجهز بديل دلوقتي — جرب تاني.', 'err');
+    }
+  }
+
+  async function refreshAccountChip() {
+    var label = $('#accountLabel');
+    if (!label) return;
+    if (!window.WarqaAPI || !window.WarqaAPI.ready || !window.WarqaAPI.token()) return;
+    try {
+      var me = await window.WarqaAPI.me();
+      var u = me.user || me;
+      if (u && (u.name || u.email)) label.textContent = (u.name || u.email).split(' ')[0];
+    } catch (e) { /* keep default */ }
+  }
+
   /* ---------- events ---------- */
   function bind() {
     // meta inputs
@@ -569,6 +772,9 @@
           q.correct = +el.dataset.idx;
         } else if (act === 'imgclear') {
           q.image = null;
+        } else if (act === 'aireplace') {
+          aiReplace(q, idx);
+          return;
         }
         save(); renderQuestions(); renderPaper();
         return;
@@ -644,7 +850,9 @@
   /* ---------- boot ---------- */
   document.addEventListener('DOMContentLoaded', () => {
     bind();
+    bindAI();
     renderAll();
+    refreshAccountChip();
     fillProfile();
     document.body.dataset.mview = 'editor';
     setTimeout(fitPaper, 60);
