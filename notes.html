@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ورقة — منشئ المذكرات</title>
+<meta name="theme-color" content="#0f6b5c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f6b5c'/%3E%3Cpath d='M20 14h18l8 8v28a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z' fill='%23fff'/%3E%3Cpath d='M38 14v10h10' fill='%23cfe9e2'/%3E%3Cg stroke='%230f6b5c' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M24 32h16M24 40h16M24 48h10'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .tabs{display:flex;gap:6px;background:#efece5;border-radius:14px;padding:5px;margin-bottom:16px;width:max-content}
+  .tabs a{padding:9px 18px;border-radius:10px;font-weight:700;font-size:14px;color:var(--muted)}
+  .tabs a.on{background:#fff;color:var(--ink);box-shadow:var(--shadow-1)}
+  .blocks{display:flex;flex-direction:column;gap:10px}
+  .blk{border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;background:#fefefd}
+  .blk-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .blk-type{font-size:12px;font-weight:700;color:#0b5347;background:var(--brand-soft);border-radius:999px;padding:2px 10px}
+  .blk-tools{margin-inline-start:auto;display:flex;gap:2px}
+  .blk-tools button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:4px 7px;border-radius:8px;cursor:pointer}
+  .blk-tools button:hover{background:#f1efe9;color:var(--ink)}
+  .blk textarea,.blk input{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;resize:vertical}
+  .blk textarea:focus,.blk input:focus{outline:none;border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(18,143,121,.1)}
+  /* note paper */
+  .n-cover{min-height:calc(297mm - 32mm);display:flex;flex-direction:column;justify-content:center;text-align:center;gap:10px;padding:10mm}
+  .n-cover .badge{font-size:10pt;letter-spacing:2px;color:#0b5347;font-weight:700}
+  .n-cover h1{font-size:26pt;margin:0;font-weight:800;line-height:1.3}
+  .n-cover .sub{font-size:13pt;color:#333;margin:0}
+  .n-cover .teach{font-size:12pt;font-weight:700;margin-top:8mm}
+  .n-cover .line{height:2px;background:#0f6b5c;width:60mm;margin:6px auto;border-radius:2px}
+  .n-body{padding-top:4mm}
+  .n-h2{font-size:14pt;font-weight:800;margin:6mm 0 2mm;border-bottom:2px solid #0f6b5c;padding-bottom:1mm;display:inline-block}
+  .n-p{font-size:11.5pt;line-height:1.9;margin:0 0 3mm;white-space:pre-wrap}
+  .n-law{background:#eef6f2;border:1px solid #cfe4dd;border-inline-start:4px solid #0f6b5c;border-radius:6px;padding:4mm;margin:0 0 3mm;font-size:11.5pt}
+  .n-law .t{font-weight:800;color:#0b5347;display:block;margin-bottom:1mm;font-size:10.5pt}
+  .n-note{background:#fdf6e8;border:1px solid #f0dfbd;border-inline-start:4px solid #b8792a;border-radius:6px;padding:4mm;margin:0 0 3mm;font-size:11.5pt}
+  .n-note .t{font-weight:800;color:#8a5a1c;display:block;margin-bottom:1mm;font-size:10.5pt}
+  .n-ex{border:1px dashed #c9c3b7;border-radius:6px;padding:4mm;margin:0 0 3mm;font-size:11.5pt}
+  .n-ex .t{font-weight:800;display:block;margin-bottom:1mm;font-size:10.5pt}
+  .n-img{max-width:70%;border-radius:6px;margin:0 0 3mm;display:block}
+  .n-foot{position:absolute;bottom:6mm;inset-inline:15mm;font-size:9pt;color:#666;display:flex;justify-content:space-between;border-top:1px solid #ddd;padding-top:2mm}
+  @media (max-width:760px){.tabs{width:100%}.tabs a{flex:1;text-align:center}}
+  @media print{#print-root .n-cover{break-after:page;page-break-after:always}#print-root .n-foot{position:fixed;bottom:4mm}#print-root .n-h2{break-after:avoid}}
+</style>
+</head>
+<body data-mview="editor">
+<div id="app">
+  <header class="appbar no-print">
+    <a class="brand" href="index.html" aria-label="ورقة">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/></svg>
+      </span>
+      <span class="brand-text">ورقة</span>
+    </a>
+    <div class="appbar-actions">
+      <a class="btn ghost sm" href="index.html">الامتحانات</a>
+      <button class="btn primary sm" data-act="print">طباعة / PDF</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="tabs no-print">
+      <a href="index.html">منشئ الامتحانات</a>
+      <a href="notes.html" class="on">منشئ المذكرات</a>
+    </div>
+
+    <div class="segmented no-print" id="mobileSwitch">
+      <button class="seg on" data-mview="editor">المحرر</button>
+      <button class="seg" data-mview="preview">المعاينة</button>
+    </div>
+
+    <div class="cols">
+      <section class="panel editor no-print">
+        <div class="panel-head"><h2>بيانات المذكرة</h2><span class="saved" id="savedFlag">محفوظ تلقائيًا</span></div>
+        <div class="grid2">
+          <label class="field"><span>عنوان المذكرة</span><input type="text" data-n="title" placeholder="مثال: مذكرة الرياضيات — الوحدة الأولى"></label>
+          <label class="field"><span>المادة</span><input type="text" data-n="subject" placeholder="رياضيات"></label>
+          <label class="field"><span>الصف</span><input type="text" data-n="grade" placeholder="الصف الثالث الإعدادي"></label>
+          <label class="field"><span>الترم / العام</span><input type="text" data-n="term" placeholder="الفصل الدراسي الأول ٢٠٢٦"></label>
+        </div>
+        <label class="field"><span>غلاف المذكرة</span>
+          <select data-n="cover">
+            <option value="teal">غلاف أخضر هادي</option>
+            <option value="paper">غلاف ورقي فاتح</option>
+            <option value="bold">غلاف غامق فخم</option>
+          </select>
+        </label>
+
+        <div class="divider"></div>
+        <div class="panel-head"><h2>محتوى المذكرة</h2></div>
+        <div class="addbar">
+          <button class="btn soft" data-add="h2">+ عنوان درس</button>
+          <button class="btn soft" data-add="p">+ فقرة</button>
+          <button class="btn soft" data-add="law">+ مربع قانون</button>
+          <button class="btn soft" data-add="note">+ ملاحظة هامة</button>
+          <button class="btn soft" data-add="ex">+ تدريب</button>
+        </div>
+        <div class="blocks" id="blocks"></div>
+        <div class="empty" id="emptyState"><p>ابدأ بإضافة عنوان درس، وبعده الشرح والقوانين والتدريبات.</p></div>
+      </section>
+
+      <aside class="panel preview" id="preview">
+        <div class="preview-bar no-print">
+          <span class="hint" style="margin:0">معاينة A4 حية</span>
+          <button class="btn ghost sm" data-act="newcover">غلاف جديد</button>
+        </div>
+        <div class="paper-wrap" id="paperWrap"><div class="paper" id="paper"></div></div>
+        <div class="preview-foot no-print"><span class="hint">للطباعة: اختار "حفظ كـ PDF". العلامة المائية بتظهر تلقائيًا من "هويتي" في صفحة الامتحانات.</span></div>
+      </aside>
+    </div>
+  </main>
+
+  <nav class="bottombar no-print">
+    <button class="bb on" data-mview="editor">المحرر</button>
+    <button class="bb" data-mview="preview">المعاينة</button>
+    <button class="bb" data-act="print">طباعة</button>
+  </nav>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="print-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script src="notes.js"></script>
+</body>
+</html>
