@@ -55,6 +55,7 @@ window.WarqaAPI = (function () {
     usage: function (peek) { return req('/usage', peek ? { peek: 1 } : {}); },
     pay: function (payload) { return req('/pay', payload); },
     myRequests: function () { return req('/pay/mine'); },
+    adminLogin: function (s) { return req('/admin/login', { s: s }); },
     adminList: function (st) { return req('/admin/list', st ? { st: st } : {}); },
     adminImg: function (id) { return req('/admin/img', { id: id }); },
     adminAct: function (id, a, note) { return req('/admin/act', { id: id, a: a, note: note || '' }); },
