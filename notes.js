@@ -45,7 +45,37 @@
         const f = $('#savedFlag'); if (f) { f.textContent = 'محفوظ ✓'; setTimeout(() => f.textContent = 'محفوظ تلقائيًا', 1000); }
       } catch (e) { toast('مساحة التخزين اتملت'); }
     };
-    if (now) w(); else saveTimer = setTimeout(w, 300);
+    if (now) { w(); pushCloud(); } else saveTimer = setTimeout(w, 300);
+  }
+
+  /* ---------- cloud sync ---------- */
+  let syncTs = 0;
+  try { syncTs = (JSON.parse(localStorage.getItem('warqa.sync') || '{}')).notes || 0; } catch (e) { }
+  function apiOn() { return window.WarqaAPI && window.WarqaAPI.ready && window.WarqaAPI.token(); }
+  function saveSyncTs() {
+    try {
+      const all = JSON.parse(localStorage.getItem('warqa.sync') || '{}');
+      all.notes = syncTs;
+      localStorage.setItem('warqa.sync', JSON.stringify(all));
+    } catch (e) { }
+  }
+  function pushCloud() {
+    if (!apiOn()) return;
+    syncTs = Date.now();
+    saveSyncTs();
+    window.WarqaAPI.set('notes', { ts: syncTs, data: S }).catch(function () { });
+  }
+  function pullCloud() {
+    if (!apiOn()) return;
+    window.WarqaAPI.get('notes').then(function (v) {
+      if (!v || typeof v !== 'object' || !v.ts || !v.data) return;
+      if (syncTs >= v.ts) return;
+      S = Object.assign(defaults(), v.data);
+      syncTs = v.ts;
+      saveSyncTs();
+      try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { }
+      renderMeta(); renderBlocks(); renderPaper();
+    }).catch(function () { });
   }
   function toast(m) { const t = $('#toast'); if (!t) return; t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
 
@@ -177,5 +207,6 @@
   document.addEventListener('DOMContentLoaded', () => {
     bind(); renderMeta(); renderBlocks(); renderPaper();
     setTimeout(fit, 80);
+    pullCloud();
   });
 })();
