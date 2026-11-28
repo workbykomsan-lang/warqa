@@ -83,6 +83,16 @@
           <label class="field"><span>كلمة السر</span><input type="password" id="fPass" required minlength="6" placeholder="6 حروف على الأقل" dir="ltr"></label>
           <button class="btn primary" style="width:100%" id="authSubmit">دخول</button>
           <p class="muted" id="authMsg" style="margin:10px 0 0"></p>
+          <p class="muted" style="margin:8px 0 0"><a href="#" id="forgotLink" style="color:var(--brand)">نسيت كلمة السر؟</a></p>
+        </form>
+        <form id="resetForm" style="display:none">
+          <p class="muted" style="margin:0 0 10px">اكتب إيميلك وكود الاسترجاع اللي ظهرلك يوم إنشاء الحساب، وكلمة سر جديدة.</p>
+          <label class="field"><span>البريد الإلكتروني</span><input type="email" id="rEmail" required dir="ltr"></label>
+          <label class="field"><span>كود الاسترجاع</span><input type="text" id="rCode" required dir="ltr"></label>
+          <label class="field"><span>كلمة السر الجديدة</span><input type="password" id="rPass" required minlength="6" dir="ltr"></label>
+          <button class="btn primary" style="width:100%">تغيير كلمة السر</button>
+          <p class="muted" id="resetMsg" style="margin:10px 0 0"></p>
+          <p class="muted" style="margin:8px 0 0"><a href="#" id="backLogin" style="color:var(--brand)">رجوع لتسجيل الدخول</a></p>
         </form>
       </div>
       <div class="card">
@@ -154,6 +164,12 @@
               <option value="vip">VIP / السنتر</option>
             </select>
           </label>
+          <label class="field"><span>طريقة التحويل</span>
+            <select id="payMethod">
+              <option value="vodafone">فودافون كاش</option>
+              <option value="instapay">إنستاباي</option>
+            </select>
+          </label>
           <label class="field"><span>رقم المحفظة اللي حوّلت منها</span><input type="tel" id="payPhone" placeholder="01xxxxxxxxx" dir="ltr" required></label>
         </div>
         <label class="field"><span>صورة الإيصال</span><input type="file" id="payReceipt" accept="image/*" required></label>
@@ -182,9 +198,27 @@
   if (PAY.vodafone) $('#numVodafone').textContent = PAY.vodafone;
   if (PAY.instapay) $('#numInstapay').textContent = PAY.instapay;
 
-  if (!API.ready) {
-    $('#apiNote').textContent = 'خدمة الحسابات لسه بتتنزل. لحد ما تنزل، الموقع شغال وبيحفظ شغلك على الجهاز نفسه.';
-  }
+  $('#forgotLink').addEventListener('click', function (e) {
+    e.preventDefault();
+    $('#authForm').style.display = 'none';
+    $('#resetForm').style.display = 'block';
+  });
+  $('#backLogin').addEventListener('click', function (e) {
+    e.preventDefault();
+    $('#resetForm').style.display = 'none';
+    $('#authForm').style.display = 'block';
+  });
+  $('#resetForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    msg($('#resetMsg'), 'لحظة…');
+    API.reset($('#rEmail').value.trim(), $('#rCode').value.trim(), $('#rPass').value)
+      .then(function (res) {
+        if (res.token) API.setToken(res.token);
+        msg($('#resetMsg'), 'اتغيرت كلمة السر واتسجل دخولك ✓', true);
+        return loadMe();
+      })
+      .catch(function (err) { msg($('#resetMsg'), err.message || 'الكود أو الإيميل غلط.'); });
+  });
 
   function msg(el, text, ok) { el.textContent = text; el.style.color = ok ? 'var(--brand)' : 'var(--danger)'; }
 
@@ -209,6 +243,9 @@
     (mode === 'signup' ? API.signup(email, pass, name) : API.login(email, pass))
       .then(function (res) {
         if (res.token) API.setToken(res.token);
+        if (mode === 'signup' && res.rc) {
+          alert('احفظ كود الاسترجاع ده في مكان أمان:\n\n' + res.rc + '\n\nهتحتاجه لو نسيت كلمة السر.');
+        }
         msg($('#authMsg'), 'تمام ✓', true);
         return loadMe();
       })
@@ -238,10 +275,16 @@
       $('#meName').textContent = u.name || u.email;
       $('#meAvatar').textContent = (u.name || u.email).charAt(0);
       var sub = planLabel(u.plan);
-      if (u.subscriptionEnd) sub += ' — لحد ' + String(u.subscriptionEnd).slice(0, 10);
-      if (u.aiCredits != null) sub += ' — رصيد الذكاء: ' + u.aiCredits;
+      if (u.pe) sub += ' — لحد ' + String(u.pe).slice(0, 10);
       $('#meSub').textContent = sub;
-      if (u.isAdmin) {
+      API.usage(1).then(function (us) {
+        var d = us.usage || us;
+        var parts = [];
+        if (d.exams != null) parts.push('امتحانات الشهر: ' + d.exams + (d.examsLimit != null ? ' / ' + d.examsLimit : ''));
+        if (d.ai != null) parts.push('رصيد الذكاء النهاردة: ' + d.ai + (d.aiLimit != null ? ' / ' + d.aiLimit : ''));
+        if (parts.length) $('#meSub').textContent = sub + ' — ' + parts.join(' — ');
+      }).catch(function () { });
+      if (u.admin) {
         var a = document.createElement('a');
         a.className = 'btn soft sm'; a.href = 'admin.html'; a.textContent = 'لوحة الأدمن';
         $('#meCard').querySelector('.me-row').appendChild(a);
@@ -255,15 +298,16 @@
   function loadRequests() {
     if (!API.ready || !API.token()) return;
     API.myRequests().then(function (res) {
-      var items = res.requests || res.items || [];
+      var items = res.requests || res.items || res.list || [];
       var wrap = $('#myReqs');
       if (!items.length) { wrap.innerHTML = '<p class="muted">مفيش طلبات لسه.</p>'; return; }
       wrap.innerHTML = items.map(function (r) {
-        var st = r.status || 'pending';
+        var st = r.st || r.status || 'review';
+        var cls = st === 'review' ? 'pending' : st;
         var label = st === 'approved' ? 'مفعّل' : st === 'rejected' ? 'مرفوض' : 'قيد المراجعة';
-        return '<div class="req"><span class="badge ' + st + '">' + label + '</span>' +
+        return '<div class="req"><span class="badge ' + cls + '">' + label + '</span>' +
           '<span>' + planLabel(r.plan || r.plan_requested) + '</span>' +
-          '<span class="muted">' + String(r.createdAt || r.created_at || '').slice(0, 10) + '</span></div>';
+          '<span class="muted">' + String(r.createdAt || r.created_at || r.ts || '').slice(0, 10) + '</span></div>';
       }).join('');
     }).catch(function () { });
   }
@@ -289,18 +333,21 @@
     msg($('#payMsg'), 'بنضغط الصورة وبنرفع…');
     reader.onload = function () {
       img.onload = function () {
-        var k = Math.min(1, 1200 / Math.max(img.width, img.height));
+        var k = Math.min(1, 1000 / Math.max(img.width, img.height));
         var c = document.createElement('canvas');
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        var data = c.toDataURL('image/jpeg', 0.75);
-        API.pay({ plan: $('#payPlan').value, phone: phone, receipt: data })
+        var data = c.toDataURL('image/jpeg', 0.7);
+        var q = 0.7;
+        while (data.length > 390000 && q > 0.3) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+        API.pay({ plan: $('#payPlan').value, method: $('#payMethod').value, ref: phone, img: data.split(',')[1] || '' })
           .then(function () {
             msg($('#payMsg'), 'تم رفع الطلب ✓ هنراجعه ونفعّل الباقة.', true);
             $('#payForm').reset(); loadRequests();
           })
           .catch(function (err) {
-            msg($('#payMsg'), err.message === 'offline' ? 'الخدمة لسه بتتنزل.' : (err.message || 'حاول تاني'));
+            if (err.status === 409) msg($('#payMsg'), 'عندك طلب قيد المراجعة بالفعل — استنى التفعيل.');
+            else msg($('#payMsg'), err.message === 'offline' ? 'الخدمة لسه بتتنزل.' : (err.message || 'حاول تاني'));
           })
           .then(function () { $('#paySubmit').disabled = false; });
       };
