@@ -83,7 +83,41 @@
         toast('مساحة التخزين اتملت — قلل الصور أو احذف أسئلة قديمة');
       }
     };
-    if (immediate) write(); else saveTimer = setTimeout(write, 350);
+    if (immediate) { write(); pushCloud(); } else saveTimer = setTimeout(write, 350);
+  }
+
+  /* ---------- cloud sync ---------- */
+  var syncTs = {};
+  try { syncTs = JSON.parse(localStorage.getItem('warqa.sync') || '{}'); } catch (e) { }
+
+  function apiOn() { return window.WarqaAPI && window.WarqaAPI.ready && window.WarqaAPI.token(); }
+
+  function pushCloud() {
+    if (!apiOn()) return;
+    var ts = Date.now();
+    ['profile', 'exams', 'bank'].forEach(function (k) { syncTs[k] = ts; });
+    try { localStorage.setItem('warqa.sync', JSON.stringify(syncTs)); } catch (e) { }
+    window.WarqaAPI.set('profile', { ts: ts, data: S.profile }).catch(function () { });
+    window.WarqaAPI.set('exams', { ts: ts, data: S.exam }).catch(function (err) {
+      if (err && err.status === 402) toast('وصلت للحد الشهري في باقتك — رقّي من حسابي');
+    });
+    window.WarqaAPI.set('bank', { ts: ts, data: S.bank }).catch(function () { });
+  }
+
+  function pullCloud() {
+    if (!apiOn()) return;
+    ['profile', 'exams', 'bank'].forEach(function (k) {
+      window.WarqaAPI.get(k).then(function (v) {
+        if (!v || typeof v !== 'object' || !v.ts || !v.data) return;
+        if ((syncTs[k] || 0) >= v.ts) return;
+        if (k === 'profile') S.profile = Object.assign(S.profile, v.data);
+        else if (k === 'exams') S.exam = Object.assign(S.exam, v.data);
+        else if (k === 'bank') S.bank = Array.isArray(v.data) ? v.data : S.bank;
+        syncTs[k] = v.ts;
+        try { localStorage.setItem('warqa.sync', JSON.stringify(syncTs)); localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { }
+        renderAll(); fillProfile();
+      }).catch(function () { });
+    });
   }
 
   /* ---------- toast ---------- */
@@ -503,11 +537,18 @@
     for (var i = 0; i < files.length; i++) {
       if (aiImages.length >= 6) { toast('أقصى عدد ٦ صور — امسح صورة لو عايز تضيف تاني'); break; }
       try {
-        aiImages.push(await fileToDataURL(files[i], 1100, 0.82));
+        aiImages.push(await fileToDataURLCapped(files[i]));
       } catch (e) { toast('في صورة مش مدعومة — جرب JPG أو PNG'); }
     }
     input.value = '';
     renderAiThumbs();
+  }
+
+  async function fileToDataURLCapped(file) {
+    var d = await fileToDataURL(file, 1280, 0.8);
+    var q = 0.8;
+    while (d.length > 900000 && q > 0.3) { q -= 0.1; d = await fileToDataURL(file, 1280, q); }
+    return d;
   }
 
   function summaryToBlocks(text) {
@@ -603,6 +644,7 @@
         if (m === 'offline') aiStatus('خدمة توليد الأسئلة لسه بتتنزل — جرّب تاني بعد شوية.', 'err');
         else if (e && e.status === 401) aiStatus('سجّل دخول من <a href="account.html">حسابي</a> الأول.', 'err');
         else if (e && e.status === 402) aiStatus('رصيد التوليد خلص في باقتك. اشترك من صفحة <a href="account.html">الباقات</a>.', 'err');
+        else if (e && e.status === 429) aiStatus('رصيد الذكاء بتاع النهاردة خلص — جرب بكرة أو رقّي باقتك من <a href="account.html">حسابي</a>.', 'err');
         else aiStatus('حصلت مشكلة في التوليد: ' + esc(m || 'حاول تاني'), 'err');
       }
       go.disabled = false;
@@ -621,7 +663,9 @@
         images: lastCtx.images.slice(),
         count: 1,
         type: q.type,
-        level: lastCtx.level
+        level: lastCtx.level,
+        subject: S.exam.subject || S.profile.subject || '',
+        avoid: q.text || ''
       });
       var items = res.questions || res.items || res.result || [];
       if (!items.length) throw new Error('empty');
@@ -854,6 +898,7 @@
     renderAll();
     refreshAccountChip();
     fillProfile();
+    pullCloud();
     document.body.dataset.mview = 'editor';
     setTimeout(fitPaper, 60);
     if (!S.profile.teacherName) {
