@@ -75,7 +75,7 @@
 
   API.me().then(function (res) {
     var u = res.user || res;
-    if (!u || !u.isAdmin) { $('#gate').style.display = 'block'; return; }
+    if (!u || !u.admin) { $('#gate').style.display = 'block'; return; }
     $('#panel').style.display = 'block';
     load();
   }).catch(function () { $('#gate').style.display = 'block'; });
@@ -96,27 +96,35 @@
     return '<div class="stat"><div class="n">' + (n == null ? '—' : n) + '</div><div class="l">' + l + '</div></div>';
   }
 
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
   function loadPending() {
-    API.adminPending().then(function (res) {
-      var items = res.requests || res.items || [];
+    API.adminList('review').then(function (res) {
+      var items = res.requests || res.items || res.list || [];
       if (!items.length) { $('#list').innerHTML = '<p class="muted">مفيش طلبات معلقة.</p>'; return; }
       $('#list').innerHTML = items.map(function (r) {
-        var st = r.status || 'pending';
         return '<div class="req-card">' +
-          (r.receipt ? '<img src="' + r.receipt + '" alt="إيصال" data-zoom="1">' : '') +
+          '<img data-imgid="' + esc(r.id) + '" alt="إيصال" data-zoom="1" style="visibility:hidden">' +
           '<div class="req-info">' +
-            '<div class="who">' + (r.name || r.email || '—') + ' <span class="badge ' + st + '">' + (st === 'pending' ? 'قيد المراجعة' : st) + '</span></div>' +
-            '<div class="meta">' + (r.email || '') + (r.phone ? ' — ' + r.phone : '') + '</div>' +
-            '<div class="meta">الباقة: ' + (r.plan || r.plan_requested || '—') + ' — ' + String(r.createdAt || r.created_at || '').slice(0, 16) + '</div>' +
+            '<div class="who">' + esc(r.name || r.email || '—') + ' <span class="badge pending">قيد المراجعة</span></div>' +
+            '<div class="meta">' + esc(r.email || '') + (r.ref ? ' — ' + esc(r.ref) : '') + (r.method ? ' — ' + esc(r.method) : '') + '</div>' +
+            '<div class="meta">الباقة: ' + esc(r.plan || '—') + ' — ' + String(r.createdAt || r.created_at || r.ts || '').slice(0, 16) + '</div>' +
           '</div>' +
           '<div class="req-actions">' +
-            '<button class="btn primary sm" data-ok="' + r.id + '">تفعيل 30 يوم</button>' +
-            '<button class="btn danger sm" data-no="' + r.id + '">رفض</button>' +
+            '<button class="btn primary sm" data-ok="' + esc(r.id) + '">تفعيل 30 يوم</button>' +
+            '<button class="btn danger sm" data-no="' + esc(r.id) + '">رفض</button>' +
           '</div>' +
         '</div>';
       }).join('');
+      items.forEach(function (r) {
+        API.adminImg(r.id).then(function (im) {
+          var el = document.querySelector('[data-imgid="' + r.id + '"]');
+          var src = im && (im.img || im.image || '');
+          if (el && src) { el.src = src.indexOf('data:') === 0 ? src : 'data:image/jpeg;base64,' + src; el.style.visibility = 'visible'; }
+        }).catch(function () { });
+      });
     }).catch(function (e) {
-      $('#list').innerHTML = '<p class="muted">مشكلة في تحميل الطلبات: ' + (e.message || '') + '</p>';
+      $('#list').innerHTML = '<p class="muted">مشكلة في تحميل الطلبات: ' + esc(e.message || '') + '</p>';
     });
   }
 
@@ -129,12 +137,12 @@
     if (t.id === 'lb' || t.parentElement && t.parentElement.id === 'lb') { $('#lb').classList.remove('on'); }
     if (t.dataset.ok) {
       t.disabled = true;
-      API.adminApprove(t.dataset.ok, 30).then(function () { toast('تم التفعيل'); load(); })
+      API.adminAct(t.dataset.ok, 'approve').then(function () { toast('تم التفعيل'); load(); })
         .catch(function (err) { toast(err.message || 'مشكلة'); t.disabled = false; });
     }
     if (t.dataset.no) {
       t.disabled = true;
-      API.adminReject(t.dataset.no, '').then(function () { toast('تم الرفض'); load(); })
+      API.adminAct(t.dataset.no, 'reject').then(function () { toast('تم الرفض'); load(); })
         .catch(function (err) { toast(err.message || 'مشكلة'); t.disabled = false; });
     }
   });
