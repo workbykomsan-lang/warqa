@@ -279,8 +279,10 @@
       $('#meSub').textContent = sub;
       API.usage(1).then(function (us) {
         var d = us.usage || us;
+        var ex = d.exams != null ? d.exams : d.used;
+        var exl = d.examsLimit != null ? d.examsLimit : d.limit;
         var parts = [];
-        if (d.exams != null) parts.push('امتحانات الشهر: ' + d.exams + (d.examsLimit != null ? ' / ' + d.examsLimit : ''));
+        if (ex != null) parts.push('امتحانات الشهر: ' + ex + (exl != null && exl < 9999 ? ' / ' + exl : ''));
         if (d.ai != null) parts.push('رصيد الذكاء النهاردة: ' + d.ai + (d.aiLimit != null ? ' / ' + d.aiLimit : ''));
         if (parts.length) $('#meSub').textContent = sub + ' — ' + parts.join(' — ');
       }).catch(function () { });
