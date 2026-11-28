@@ -68,6 +68,13 @@
         </div>
         <button class="btn ghost sm" id="logoutBtn">تسجيل الخروج</button>
       </div>
+      <div id="adminRow" style="display:none;margin-top:12px;border-top:1px solid var(--line-2);padding-top:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="password" id="adminCode" placeholder="كود الأدمن" dir="ltr" autocomplete="off" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:8px 10px">
+          <button class="btn soft sm" id="adminGo">فتح لوحة الأدمن</button>
+        </div>
+        <p class="muted" id="adminMsg" style="margin:8px 0 0"></p>
+      </div>
     </section>
 
     <!-- auth -->
@@ -257,6 +264,26 @@
       .then(function () { $('#authSubmit').disabled = false; });
   });
 
+  $('#adminGo').addEventListener('click', function () {
+    var code = $('#adminCode').value;
+    if (!code) { msg($('#adminMsg'), 'اكتب الكود.'); return; }
+    $('#adminGo').disabled = true;
+    msg($('#adminMsg'), 'لحظة…');
+    API.adminLogin(code)
+      .then(function (res) {
+        $('#adminCode').value = '';
+        if (res && res.ok && res.admin) { location.href = 'admin.html'; return; }
+        msg($('#adminMsg'), 'الكود غلط.');
+      })
+      .catch(function (err) {
+        $('#adminCode').value = '';
+        if (err && err.status === 403) msg($('#adminMsg'), 'الكود غلط.');
+        else if (err && err.status === 429) msg($('#adminMsg'), 'محاولات كتير — جرب بعد شوية.');
+        else msg($('#adminMsg'), 'حصلت مشكلة — جرب تاني.');
+      })
+      .then(function () { $('#adminGo').disabled = false; });
+  });
+
   $('#logoutBtn').addEventListener('click', function () {
     API.logout().catch(function () { }).then(function () { API.setToken(''); location.reload(); });
   });
@@ -287,9 +314,12 @@
         if (parts.length) $('#meSub').textContent = sub + ' — ' + parts.join(' — ');
       }).catch(function () { });
       if (u.admin) {
+        $('#adminRow').style.display = 'none';
         var a = document.createElement('a');
         a.className = 'btn soft sm'; a.href = 'admin.html'; a.textContent = 'لوحة الأدمن';
         $('#meCard').querySelector('.me-row').appendChild(a);
+      } else {
+        $('#adminRow').style.display = 'block';
       }
       $('#paySection').style.display = 'block';
       $('#myReqSection').style.display = 'block';
