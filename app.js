@@ -853,6 +853,12 @@
       if (act === 'open-profile') { fillProfile(); $('#dlgProfile').showModal(); return; }
       if (act === 'reset') {
         if (!confirm('تحب تبدأ امتحان جديد؟ الأسئلة الحالية هتتمسح (هويتك بتفضل).')) return;
+        if (apiOn()) {
+          try { await window.WarqaAPI.usage(false); }
+          catch (err) {
+            if (err && err.status === 402) { toast('وصلت للحد الشهري في باقتك — رقّي من حسابي'); return; }
+          }
+        }
         const p = S.profile;
         S = defaults(); S.profile = p;
         save(true); renderAll(); toast('امتحان جديد');
