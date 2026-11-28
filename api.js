@@ -1,26 +1,24 @@
 /* ============ ورقة — عميل الـ API ============ */
-/* العنوان بيجي من window.WARQA_API_BASE أو من إعداد محفوظ، ولو مفيش يشتغل الموقع في الوضع المحلي. */
+/* السيرفر: warqa-api. كل النداءات POST JSON والتوكن في جسم الطلب "t". */
 window.WarqaAPI = (function () {
   'use strict';
-  var BASE = (window.WARQA_API_BASE || localStorage.getItem('warqa.apiBase') || '').replace(/\/+$/, '');
+  var BASE = (window.WARQA_API_BASE || localStorage.getItem('warqa.apiBase') || 'https://warqa-api.workbykomsan.workers.dev').replace(/\/+$/, '');
   var TOKEN_KEY = 'warqa.token';
 
   function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
   function setToken(t) { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }
 
-  function req(path, opts) {
-    opts = opts || {};
-    if (!BASE) return Promise.reject(new Error('offline'));
-    var headers = { 'content-type': 'application/json' };
-    if (token()) headers.authorization = 'Bearer ' + token();
+  function req(path, body) {
+    body = body || {};
+    if (token() && body.t == null) body.t = token();
     return fetch(BASE + path, {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
-          var err = new Error(data.error || ('HTTP ' + res.status));
+          var err = new Error(data.error || data.message || ('HTTP ' + res.status));
           err.status = res.status;
           err.data = data;
           throw err;
@@ -30,31 +28,37 @@ window.WarqaAPI = (function () {
     });
   }
 
+  function getVal(k) {
+    return req('/get', { k: k }).then(function (r) {
+      if (r && typeof r === 'object') {
+        if (r.v !== undefined) return r.v;
+        if (r.value !== undefined) return r.value;
+      }
+      return r;
+    });
+  }
+
   return {
-    ready: !!BASE,
+    ready: true,
     base: BASE,
     token: token,
     setToken: setToken,
     req: req,
-    signup: function (email, password, name) { return req('/signup', { method: 'POST', body: { email: email, password: password, name: name } }); },
-    login: function (email, password) { return req('/login', { method: 'POST', body: { email: email, password: password } }); },
-    logout: function () { return req('/logout', { method: 'POST' }).then(function (r) { setToken(''); return r; }, function (e) { setToken(''); throw e; }); },
+    signup: function (email, password, name) { return req('/signup', { e: email, p: password, name: name || '' }); },
+    login: function (email, password) { return req('/login', { e: email, p: password }); },
+    reset: function (email, rc, password) { return req('/reset', { e: email, rc: rc, p: password }); },
+    newcode: function () { return req('/newcode'); },
+    logout: function () { setToken(''); return Promise.resolve(); },
     me: function () { return req('/me'); },
-    saveProfile: function (profile) { return req('/profile', { method: 'POST', body: profile }); },
-    listExams: function () { return req('/exams'); },
-    saveExam: function (exam) { return req('/exams', { method: 'POST', body: exam }); },
-    deleteExam: function (id) { return req('/exams/' + encodeURIComponent(id), { method: 'DELETE' }); },
-    listNotes: function () { return req('/notes'); },
-    saveNote: function (note) { return req('/notes', { method: 'POST', body: note }); },
-    deleteNote: function (id) { return req('/notes/' + encodeURIComponent(id), { method: 'DELETE' }); },
-    bank: function () { return req('/bank'); },
-    saveBank: function (items) { return req('/bank', { method: 'POST', body: { items: items } }); },
-    pay: function (payload) { return req('/pay', { method: 'POST', body: payload }); },
+    get: getVal,
+    set: function (k, v) { return req('/set', { k: k, v: v }); },
+    usage: function (peek) { return req('/usage', peek ? { peek: 1 } : {}); },
+    pay: function (payload) { return req('/pay', payload); },
     myRequests: function () { return req('/pay/mine'); },
-    adminPending: function () { return req('/admin/pending'); },
+    adminList: function (st) { return req('/admin/list', st ? { st: st } : {}); },
+    adminImg: function (id) { return req('/admin/img', { id: id }); },
+    adminAct: function (id, a, note) { return req('/admin/act', { id: id, a: a, note: note || '' }); },
     adminStats: function () { return req('/admin/stats'); },
-    adminApprove: function (id, days) { return req('/admin/approve', { method: 'POST', body: { id: id, days: days || 30 } }); },
-    adminReject: function (id, reason) { return req('/admin/reject', { method: 'POST', body: { id: id, reason: reason || '' } }); },
-    ai: function (payload) { return req('/ai', { method: 'POST', body: payload }); }
+    ai: function (payload) { return req('/ai', payload); }
   };
 })();
